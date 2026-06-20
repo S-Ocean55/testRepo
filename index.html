@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HOLOFOIL — Pokémon Card Showcase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=DM+Sans:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <style>
+    /* ── tokens ──────────────────────────────────── */
+    :root {
+      --ground:   #080810;
+      --surface:  #0f0f1a;
+      --text:     #ede8ff;
+      --text-dim: #6b6490;
+      --accent:   #c8a84b;
+      --accent-2: #9b6dff;
+      --card-w: 300px;
+      --card-h: 420px;
+      --card-r:  16px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--ground);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    canvas#stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── page ─────────────────────────────────────── */
+    .page {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 52px 24px 72px;
+    }
+
+    /* ── header ───────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 52px;
+    }
+
+    .eyebrow {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: clamp(56px, 10vw, 108px);
+      font-weight: 700;
+      line-height: 0.88;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff 0%, var(--accent-2) 55%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+    }
+
+    /* ── stage ────────────────────────────────────── */
+    .stage {
+      perspective: 1200px;
+      perspective-origin: 50% 40%;
+      margin-bottom: 36px;
+    }
+
+    .card-wrap {
+      width: var(--card-w);
+      height: var(--card-h);
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+      transition: transform 0.08s linear;
+      cursor: crosshair;
+      will-change: transform;
+    }
+
+    .card-wrap.snap {
+      transition: transform 0.7s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    /* ── card shell ───────────────────────────────── */
+    .card {
+      width: 100%;
+      height: 100%;
+      border-radius: var(--card-r);
+      overflow: hidden;
+      position: relative;
+      background: var(--card-bg);
+      box-shadow:
+        0 0 0 1.5px var(--card-border),
+        0 24px 80px rgba(0,0,0,0.85),
+        0 0 60px var(--card-glow);
+    }
+
+    /* holographic foil layer */
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--card-r);
+      z-index: 4;
+      background-image:
+        radial-gradient(
+          farthest-corner ellipse at calc(var(--mx, 0.5) * 100%) calc(var(--my, 0.5) * 100%),
+          rgba(255,255,255,0.85) 5%,
+          rgba(255,255,255,0.45) 20%,
+          transparent 65%
+        ),
+        repeating-linear-gradient(
+          0deg,
+          hsla(0,   80%, 62%, 0.42),
+          hsla(36,  80%, 62%, 0.42) 3.5%,
+          hsla(72,  80%, 62%, 0.42) 7%,
+          hsla(108, 80%, 62%, 0.42) 10.5%,
+          hsla(144, 80%, 62%, 0.42) 14%,
+          hsla(180, 80%, 62%, 0.42) 17.5%,
+          hsla(216, 80%, 62%, 0.42) 21%,
+          hsla(252, 80%, 62%, 0.42) 24.5%,
+          hsla(288, 80%, 62%, 0.42) 28%,
+          hsla(324, 80%, 62%, 0.42) 31.5%,
+          hsla(360, 80%, 62%, 0.42) 35%
+        ),
+        repeating-linear-gradient(
+          128deg,
+          transparent,
+          transparent 4px,
+          rgba(255,255,255,0.035) 4px,
+          rgba(255,255,255,0.035) 5px
+        );
+      background-size: 100% 100%, 200% 700%, 100% 100%;
+      background-position:
+        center,
+        calc(var(--mx, 0.5) * 100%) calc(var(--my, 0.5) * 100%),
+        center;
+      mix-blend-mode: color-dodge;
+      opacity: var(--holo, 0);
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    /* gloss spot */
+    .card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--card-r);
+      z-index: 5;
+      background: radial-gradient(
+        circle at calc(var(--mx, 0.5) * 100%) calc(var(--my, 0.5) * 100%),
+        rgba(255,255,255,0.18) 0%,
+        transparent 55%
+      );
+      pointer-events: none;
+    }
+
+    /* ── card contents ────────────────────────────── */
+    .card-inner {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      padding: 16px 18px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .c-name {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fff;
+      text-shadow: 0 1px 8px rgba(0,0,0,0.6);
+    }
+
+    .c-hp {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.6);
+      letter-spacing: 0.05em;
+    }
+
+    .c-hp strong {
+      font-size: 21px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .card-art {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 28px 12px;
+      position: relative;
+    }
+
+    .card-art::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        ellipse 80% 60% at 50% 55%,
+        var(--card-inner-glow) 0%,
+        transparent 70%
+      );
+    }
+
+    .card-art img {
+      width: 100%;
+      max-width: 210px;
+      height: 190px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 28px rgba(0,0,0,0.55));
+      position: relative;
+      z-index: 1;
+      transition: transform 0.2s ease;
+    }
+
+    .card-wrap:not(.snap) .card-art img {
+      transform: translateZ(0) scale(1.02);
+    }
+
+    .card-divider {
+      height: 1px;
+      margin: 0 18px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+    }
+
+    .card-footer {
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .type-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.65);
+    }
+
+    .type-pip {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--type-color);
+      box-shadow: 0 0 10px var(--type-color);
+      flex-shrink: 0;
+    }
+
+    .card-num {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: rgba(255,255,255,0.3);
+    }
+
+    /* ── type themes ──────────────────────────────── */
+    .t-fire {
+      --card-bg:         linear-gradient(155deg, #180800 0%, #2c1100 55%, #180600 100%);
+      --card-border:     rgba(255,107,53,0.55);
+      --card-glow:       rgba(255,107,53,0.35);
+      --card-inner-glow: rgba(255,100,40,0.28);
+      --type-color:      #ff6b35;
+    }
+    .t-electric {
+      --card-bg:         linear-gradient(155deg, #161200 0%, #272000 55%, #161400 100%);
+      --card-border:     rgba(250,204,21,0.55);
+      --card-glow:       rgba(250,204,21,0.35);
+      --card-inner-glow: rgba(250,204,21,0.22);
+      --type-color:      #facc15;
+    }
+    .t-psychic {
+      --card-bg:         linear-gradient(155deg, #130818 0%, #200d2d 55%, #130818 100%);
+      --card-border:     rgba(192,132,252,0.55);
+      --card-glow:       rgba(192,132,252,0.38);
+      --card-inner-glow: rgba(192,132,252,0.24);
+      --type-color:      #c084fc;
+    }
+    .t-ghost {
+      --card-bg:         linear-gradient(155deg, #090214 0%, #100820 55%, #090214 100%);
+      --card-border:     rgba(139,92,246,0.55);
+      --card-glow:       rgba(139,92,246,0.38);
+      --card-inner-glow: rgba(139,92,246,0.22);
+      --type-color:      #8b5cf6;
+    }
+    .t-normal {
+      --card-bg:         linear-gradient(155deg, #191008 0%, #271908 55%, #191008 100%);
+      --card-border:     rgba(217,119,6,0.55);
+      --card-glow:       rgba(217,119,6,0.30);
+      --card-inner-glow: rgba(217,119,6,0.20);
+      --type-color:      #d97706;
+    }
+    .t-water {
+      --card-bg:         linear-gradient(155deg, #001522 0%, #002438 55%, #001522 100%);
+      --card-border:     rgba(56,189,248,0.55);
+      --card-glow:       rgba(56,189,248,0.38);
+      --card-inner-glow: rgba(56,189,248,0.24);
+      --type-color:      #38bdf8;
+    }
+
+    /* ── card info label ──────────────────────────── */
+    .card-info {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .info-name {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .info-desc {
+      font-size: 13px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+      margin-top: 5px;
+    }
+
+    /* ── selector row ─────────────────────────────── */
+    .selector {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .thumb {
+      width: 68px;
+      height: 96px;
+      border-radius: 8px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      border: 1.5px solid rgba(255,255,255,0.08);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      background: var(--card-bg);
+    }
+
+    .thumb:hover  { transform: translateY(-5px) scale(1.06); }
+    .thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .thumb.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 20px var(--card-glow), 0 0 0 1px var(--accent);
+      transform: translateY(-7px) scale(1.06);
+    }
+
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      padding: 6px;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
+    }
+
+    /* bottom fade on thumbs */
+    .thumb::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 36px;
+      background: linear-gradient(transparent, rgba(0,0,0,0.6));
+      pointer-events: none;
+    }
+
+    /* ── hint ─────────────────────────────────────── */
+    .hint {
+      margin-top: 36px;
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hint-pip {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      animation: blink 2.4s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 0.25; transform: scale(1);   }
+      50%       { opacity: 1;    transform: scale(1.5); }
+    }
+
+    /* ── reduced motion ───────────────────────────── */
+    @media (prefers-reduced-motion: reduce) {
+      .card-wrap, .card-wrap.snap { transition: none; }
+      .card::before { transition: none; }
+      .hint-pip     { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<div class="page">
+
+  <header>
+    <p class="eyebrow">Interactive Showcase</p>
+    <h1>HOLOFOIL</h1>
+    <p class="subtitle">카드 위에서 마우스를 움직여 보세요</p>
+  </header>
+
+  <!-- featured card -->
+  <div class="stage">
+    <div class="card-wrap" id="wrap">
+      <div class="card t-fire" id="card">
+        <div class="card-inner">
+          <div class="card-header">
+            <span class="c-name" id="cName">Charizard</span>
+            <span class="c-hp">HP <strong id="cHp">120</strong></span>
+          </div>
+          <div class="card-art">
+            <img id="cImg"
+              src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/6.png"
+              alt="Charizard">
+          </div>
+          <div class="card-divider"></div>
+          <div class="card-footer">
+            <span class="type-badge">
+              <span class="type-pip" id="cPip"></span>
+              <span id="cType">Fire</span>
+            </span>
+            <span class="card-num" id="cNum">No.006</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- name & description -->
+  <div class="card-info" id="cardInfo">
+    <div class="info-name" id="infoName">Charizard</div>
+    <div class="info-desc" id="infoDesc">불꽃 · 비행 타입 — 화염방사 Pokémon</div>
+  </div>
+
+  <!-- selector thumbnails -->
+  <div class="selector" id="selector"></div>
+
+  <p class="hint"><span class="hint-pip"></span>마우스를 올리면 홀로그래픽 포일 효과가 활성화됩니다</p>
+
+</div>
+
+<script>
+// ── pokemon data ─────────────────────────────────────────────
+const CARDS = [
+  { id: 6,   name: 'Charizard', type: 't-fire',     label: 'Fire',     hp: 120, desc: '불꽃 · 비행 타입 — 화염방사 Pokémon' },
+  { id: 249, name: 'Lugia',     type: 't-psychic',  label: 'Psychic',  hp: 100, desc: '에스퍼 · 비행 타입 — 잠수 Pokémon'   },
+  { id: 25,  name: 'Pikachu',   type: 't-electric', label: 'Electric', hp:  60, desc: '전기 타입 — 쥐 Pokémon'              },
+  { id: 150, name: 'Mewtwo',    type: 't-psychic',  label: 'Psychic',  hp: 150, desc: '에스퍼 타입 — 유전자 Pokémon'        },
+  { id: 94,  name: 'Gengar',    type: 't-ghost',    label: 'Ghost',    hp:  90, desc: '고스트 · 독 타입 — 그림자 Pokémon'   },
+  { id: 133, name: 'Eevee',     type: 't-normal',   label: 'Normal',   hp:  55, desc: '노말 타입 — 진화 Pokémon'            },
+];
+
+const SPRITE = id =>
+  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+
+// ── star field ───────────────────────────────────────────────
+(function() {
+  const cv  = document.getElementById('stars');
+  const ctx = cv.getContext('2d');
+  const pts = [];
+
+  function resize() {
+    cv.width  = window.innerWidth;
+    cv.height = window.innerHeight;
+  }
+
+  function seed() {
+    pts.length = 0;
+    for (let i = 0; i < 140; i++) {
+      pts.push({
+        x: Math.random() * cv.width,
+        y: Math.random() * cv.height,
+        r: Math.random() * 1.1 + 0.15,
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * 0.6 + 0.2,
+      });
+    }
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const ts = t * 0.001;
+    pts.forEach(p => {
+      const a = 0.15 + 0.5 * (0.5 + 0.5 * Math.sin(ts * p.speed + p.phase));
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(190,175,255,${a})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+
+  resize(); seed();
+  window.addEventListener('resize', () => { resize(); seed(); });
+  requestAnimationFrame(draw);
+})();
+
+// ── card controller ──────────────────────────────────────────
+const wrap     = document.getElementById('wrap');
+const card     = document.getElementById('card');
+const cImg     = document.getElementById('cImg');
+const cName    = document.getElementById('cName');
+const cHp      = document.getElementById('cHp');
+const cType    = document.getElementById('cType');
+const cPip     = document.getElementById('cPip');
+const cNum     = document.getElementById('cNum');
+const infoName = document.getElementById('infoName');
+const infoDesc = document.getElementById('infoDesc');
+const cardInfo = document.getElementById('cardInfo');
+
+let activeIdx = 0;
+
+function loadCard(idx) {
+  const d = CARDS[idx];
+  activeIdx = idx;
+
+  // swap type class
+  card.className = `card ${d.type}`;
+
+  // update text
+  cName.textContent  = d.name;
+  cHp.textContent    = d.hp;
+  cType.textContent  = d.label;
+  cNum.textContent   = `No.${String(d.id).padStart(3,'0')}`;
+
+  // pip color from CSS var (set after class swap)
+  const pip = getComputedStyle(card).getPropertyValue('--type-color').trim();
+  cPip.style.background = pip;
+  cPip.style.boxShadow  = `0 0 10px ${pip}`;
+
+  // image
+  cImg.src = SPRITE(d.id);
+  cImg.alt = d.name;
+
+  // info strip — re-trigger animation
+  infoName.textContent = d.name;
+  infoDesc.textContent = d.desc;
+  cardInfo.style.animation = 'none';
+  void cardInfo.offsetHeight;
+  cardInfo.style.animation = '';
+
+  // thumb highlight
+  document.querySelectorAll('.thumb').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+}
+
+// ── thumbnails ───────────────────────────────────────────────
+const selector = document.getElementById('selector');
+
+CARDS.forEach((d, i) => {
+  const btn = document.createElement('button');
+  btn.className     = `thumb ${d.type}${i === 0 ? ' active' : ''}`;
+  btn.setAttribute('aria-label', d.name);
+  btn.innerHTML     = `<img src="${SPRITE(d.id)}" alt="${d.name}" loading="lazy">`;
+  btn.addEventListener('click', () => loadCard(i));
+  selector.appendChild(btn);
+});
+
+// ── 3-D tilt + holo ──────────────────────────────────────────
+const MAX_TILT = 24;
+
+wrap.addEventListener('mousemove', e => {
+  const r  = wrap.getBoundingClientRect();
+  const mx = (e.clientX - r.left)  / r.width;
+  const my = (e.clientY - r.top)   / r.height;
+
+  const rx = (0.5 - my) * MAX_TILT;
+  const ry = (mx - 0.5) * MAX_TILT;
+
+  wrap.style.setProperty('--rx', `${rx}deg`);
+  wrap.style.setProperty('--ry', `${ry}deg`);
+  card.style.setProperty('--mx', mx);
+  card.style.setProperty('--my', my);
+  card.style.setProperty('--holo', '1');
+
+  wrap.classList.remove('snap');
+});
+
+wrap.addEventListener('mouseleave', () => {
+  wrap.classList.add('snap');
+  wrap.style.setProperty('--rx', '0deg');
+  wrap.style.setProperty('--ry', '0deg');
+  card.style.setProperty('--holo', '0');
+});
+
+// ── card-info fade-in keyframe ────────────────────────────────
+const style = document.createElement('style');
+style.textContent = `
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0);    }
+  }
+  #cardInfo { animation: fadeUp 0.35s ease both; }
+`;
+document.head.appendChild(style);
+</script>
+
+</body>
+</html>
